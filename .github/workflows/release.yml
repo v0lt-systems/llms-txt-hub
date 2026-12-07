@@ -14,9 +14,36 @@ permissions:
 
 jobs:
   release:
-    runs-on: ubuntu-latest
+    # Self-hosted only: the organisation variable CI_RUNNER holds the runs-on
+    # labels as JSON; any self-hosted Linux runner when it is unset.
+    runs-on: ${{ fromJSON(vars.CI_RUNNER || '["self-hosted", "Linux"]') }}
     steps:
+      # The release PR is opened with a token of the mop-autonomy GitHub App,
+      # never the built-in GITHUB_TOKEN: GitHub refuses PRs from Actions in this
+      # repository, and a PR or push made with GITHUB_TOKEN would start no CI.
+      # The app needs Contents and Pull requests (read and write) on this repo.
+      - name: Check the app secrets
+        env:
+          APP_ID: ${{ secrets.MOP_APP_ID }}
+          APP_KEY: ${{ secrets.MOP_APP_PRIVATE_KEY }}
+        run: |
+          if [ -z "$APP_ID" ] || [ -z "$APP_KEY" ]; then
+            echo "::error::Secrets MOP_APP_ID and MOP_APP_PRIVATE_KEY (mop-autonomy GitHub App) are not set for this repository, so the release PR cannot be opened."
+            exit 1
+          fi
+
+      - name: Mint the mop-autonomy app token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.MOP_APP_ID }}
+          private-key: ${{ secrets.MOP_APP_PRIVATE_KEY }}
+
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          # Pushes to changeset-release/main then come from the app too, so
+          # every update of the release PR runs CI.
+          token: ${{ steps.app-token.outputs.token }}
 
       - uses: ./.github/actions/install
 
@@ -30,5 +57,5 @@ jobs:
           title: "chore: version packages"
           commit: "chore: version packages"
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
           NPM_CONFIG_PROVENANCE: "true"
