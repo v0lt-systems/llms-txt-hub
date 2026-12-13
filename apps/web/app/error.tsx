@@ -6,9 +6,9 @@ import type { ErrorInfo } from 'next/error'
 import { useEffect } from 'react'
 
 // biome-ignore lint/suspicious/noShadowRestrictedNames: Next.js requires this component to be named Error
-export default function Error({ error, unstable_retry }: ErrorInfo) {
+export default function Error({ error, retry }: ErrorInfo) {
   useEffect(() => {
-    logger.error(error)
+    logger.error(error instanceof globalThis.Error ? error : String(error))
   }, [error])
 
   return (
@@ -24,7 +24,7 @@ export default function Error({ error, unstable_retry }: ErrorInfo) {
           <p className="mx-auto mt-5 max-w-xl text-center text-base font-medium text-neutral-400">
             An unexpected error occurred. Please try again later.
           </p>
-          <Button onClick={() => unstable_retry()} className="mt-8">
+          <Button onClick={() => retry()} className="mt-8">
             Try again
           </Button>
         </div>
